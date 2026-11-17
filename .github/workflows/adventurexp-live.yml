@@ -1,0 +1,56 @@
+# Builds the live AdventureXP tree (mods/AdventureXP-live, mirrored from Taquitos
+# Downloads\skyrim-work\AdventureXP) against CommonLibSSE-NG v8.0.1 (d13d10a0),
+# the same pin the deployed 4.2.12 DLL was built with.
+name: adventurexp-live
+
+on:
+  push:
+    paths:
+      - "mods/AdventureXP-live/**"
+      - ".github/workflows/adventurexp-live.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: adventurexp-live-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-msvc:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Ninja
+        run: choco install ninja -y
+
+      - name: Stage tree at short path
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\axp | Out-Null
+          Copy-Item -Recurse -Force mods\AdventureXP-live\* C:\axp\
+
+      - name: vcpkg at pinned baseline
+        shell: pwsh
+        run: |
+          git clone https://github.com/microsoft/vcpkg.git C:\vp
+          git -C C:\vp checkout ee12231b20c95013c6638d845d04c91559a1d1ff
+          & C:\vp\bootstrap-vcpkg.bat -disableMetrics
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure and build
+        shell: cmd
+        run: |
+          set VCPKG_ROOT=C:\vp
+          cd /d C:\axp
+          cmake --preset windows-msvc-release -DADVENTUREXP_HOST_TESTS=OFF || exit /b 1
+          cmake --build --preset windows-msvc-release --parallel || exit /b 1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AdventureXP-dll
+          path: |
+            C:\axp\build\windows-msvc-release\AdventureXP.dll
+            C:\axp\build\windows-msvc-release\AdventureXP.pdb
