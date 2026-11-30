@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 — 2026-11-30
+- Fixes planters growing the wrong plant in older saves (for example Trama Root growing
+  Milk Thistle). A save stores its own copy of the planter lists, and a copy written by an
+  earlier load order can be uneven, which shifts every pair after the break. After every
+  save load (and new game) the correct pairs built at startup are put back. Extra pairs
+  in the save are kept only when the saved plant really grows that item.
+- Writes the planter lists directly instead of through AddForm, which skips a plant that
+  is already present and could knock the two lists out of step.
+
 ## 1.0.0 — 2026-11-11
 - Runs after every other mod's startup edits (FormList Manipulator INIs and the like),
   so their hand-made planter plants are kept and win.

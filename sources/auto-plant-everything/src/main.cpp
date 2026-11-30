@@ -1,4 +1,4 @@
-// Auto Plant Everything 1.0.0 - SKSE plugin (Skyrim SE/AE, Address Library)
+// Auto Plant Everything 1.1.0 - SKSE plugin (Skyrim SE/AE, Address Library)
 //
 // Makes everything harvestable in your load order plantable in Hearthfire-style
 // planters - herbs, crops, mushrooms, eggs from nests, hanging moss, honeycomb -
@@ -39,7 +39,7 @@ namespace {
     constexpr std::uint32_t kPlantableBase = 0x008247;  // flPlanterPlantableItem
     constexpr std::uint32_t kPlantedBase   = 0x008246;  // flPlanterPlantedFlora
     constexpr auto kHearthfire = "HearthFires.esm"sv;
-    constexpr auto kVersion = "1.0.0"sv;
+    constexpr auto kVersion = "1.1.0"sv;
 
     struct Settings {
         bool enabled = true;
@@ -145,6 +145,39 @@ namespace {
         ForEachEntry(list, [&](RE::TESForm* f) { v.push_back(f); });
         return v;
     }
+
+    // Script-added part only (what a save stores and restores).
+    std::vector<RE::FormID> ScriptAdded(const RE::BGSListForm* list) {
+        std::vector<RE::FormID> v;
+        if (list && list->scriptAddedTempForms) {
+            for (const auto id : *list->scriptAddedTempForms) v.push_back(id);
+        }
+        return v;
+    }
+
+    // Writes the script-added part of a list exactly as given, keeping order and
+    // duplicates. AddForm skips forms already present, which would break the
+    // index pairing, so entries are written straight into the game's own array.
+    bool SetScriptAdded(RE::BGSListForm* list, const std::vector<RE::FormID>& ids) {
+        if (!list) return false;
+        if (!list->scriptAddedTempForms) {
+            if (ids.empty()) return true;
+            auto* first = RE::TESForm::LookupByID(ids.front());
+            if (!first) return false;
+            list->AddForm(first);  // lets the game allocate the array on its own heap
+            if (!list->scriptAddedTempForms) return false;
+        }
+        auto& arr = *list->scriptAddedTempForms;
+        arr.clear();
+        for (const auto id : ids) arr.push_back(id);
+        list->scriptAddedFormCount = static_cast<std::uint32_t>(arr.size());
+        return true;
+    }
+
+    // The correctly paired script-added lists built at startup. Saves restore their
+    // own copy of these lists on load; an old or broken copy (uneven from an earlier
+    // load order) shifts every pair after the break, so the wrong plant grows.
+    std::vector<RE::FormID> g_goodItems, g_goodFlora;
 
     // ---- what counts as a plant -------------------------------------------------
     bool IsHarvestable(const RE::TESForm* f) {
@@ -347,9 +380,15 @@ namespace {
             return;
         }
 
+        auto items = ScriptAdded(plantable);
+        auto flora = ScriptAdded(planted);
         for (const auto& p : chosen) {
-            plantable->AddForm(p.item);
-            planted->AddForm(p.flora);
+            items.push_back(p.item->GetFormID());
+            flora.push_back(p.flora->GetFormID());
+        }
+        if (!SetScriptAdded(plantable, items) || !SetScriptAdded(planted, flora)) {
+            SKSE::log::error("Could not write the planter lists. No changes made.");
+            return;
         }
 
         const std::size_t after = ListSize(plantable);
@@ -364,6 +403,54 @@ namespace {
             SKSE::log::info("  {:4} from {}", n, src);
         }
         SKSE::log::info("Added {} plantable plants. Planter lists: {} -> {}.", chosen.size(), before, after);
+        g_goodItems = ScriptAdded(plantable);
+        g_goodFlora = ScriptAdded(planted);
+    }
+
+    // After a save loads, put the correct pairs back if the save brought in a
+    // different or uneven copy of the planter lists.
+    void RepairAfterLoad(const char* when) {
+        if (!g_settings.enabled || g_goodItems.empty() || g_goodItems.size() != g_goodFlora.size()) return;
+        auto* dh = RE::TESDataHandler::GetSingleton();
+        if (!dh) return;
+        auto* plantable = dh->LookupForm<RE::BGSListForm>(kPlantableBase, kHearthfire);
+        auto* planted   = dh->LookupForm<RE::BGSListForm>(kPlantedBase, kHearthfire);
+        if (!plantable || !planted) return;
+        const auto curItems = ScriptAdded(plantable);
+        const auto curFlora = ScriptAdded(planted);
+        if (curItems == g_goodItems && curFlora == g_goodFlora) {
+            SKSE::log::info("{}: planter lists already paired correctly ({} pairs).", when, curItems.size());
+            return;
+        }
+        auto items = g_goodItems;
+        auto flora = g_goodFlora;
+        std::unordered_set<RE::FormID> haveItem(items.begin(), items.end());
+        std::unordered_set<RE::FormID> haveFlora(flora.begin(), flora.end());
+        // Keep anything the save added that this load order did not, but only when a
+        // plant in the saved list really grows that item.
+        std::size_t kept = 0, dropped = 0;
+        for (const auto id : curItems) {
+            if (haveItem.contains(id)) continue;
+            RE::FormID match = 0;
+            for (const auto fid : curFlora) {
+                if (haveFlora.contains(fid)) continue;
+                auto* produce = ProduceOf(RE::TESForm::LookupByID(fid));
+                if (produce && produce->GetFormID() == id) { match = fid; break; }
+            }
+            if (match) {
+                items.push_back(id); flora.push_back(match);
+                haveItem.insert(id); haveFlora.insert(match); ++kept;
+            } else {
+                ++dropped;
+            }
+        }
+        if (!SetScriptAdded(plantable, items) || !SetScriptAdded(planted, flora)) {
+            SKSE::log::error("{}: could not repair the planter lists.", when);
+            return;
+        }
+        SKSE::log::info("{}: repaired planter lists from the save (save had {} items / {} plants; now {} pairs, "
+                        "{} extra save pairs kept, {} unmatched save entries dropped).",
+                        when, curItems.size(), curFlora.size(), items.size(), kept, dropped);
     }
 }
 
@@ -381,6 +468,14 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
         return false;
     }
     messaging->RegisterListener([](SKSE::MessagingInterface::Message* msg) {
+        if (msg && msg->type == SKSE::MessagingInterface::kPostLoadGame) {
+            RepairAfterLoad("Save loaded");
+            return;
+        }
+        if (msg && msg->type == SKSE::MessagingInterface::kNewGame) {
+            RepairAfterLoad("New game");
+            return;
+        }
         if (msg && msg->type == SKSE::MessagingInterface::kDataLoaded) {
             // Run on the next main-thread task, i.e. after every other plugin has
             // handled kDataLoaded (FormList Manipulator INIs etc.), so their
