@@ -5,7 +5,7 @@
 param(
     [string]$CommonLibRef = 'd13d10a0ccb4945870eb841bf1ad8a6cf5ed84dd',
     [string]$VcpkgRef = 'master',
-    [string]$OutDir = "$env:GITHUB_WORKSPACE\releases\auto-plant-everything\1.1.0"
+    [string]$OutDir = "$env:GITHUB_WORKSPACE\releases\auto-plant-everything\1.1.1"
 )
 . "$PSScriptRoot\common.ps1"
 
@@ -97,7 +97,7 @@ New-Item -ItemType Directory -Force -Path "$dist\SKSE\Plugins", "$dist\fomod" | 
 Copy-Item $dll.FullName "$dist\SKSE\Plugins\"
 Copy-Item "$work\package\SKSE\Plugins\AutoPlantEverything.ini" "$dist\SKSE\Plugins\"
 Copy-Item "$work\package\fomod\info.xml" "$dist\fomod\"
-Compress-Archive -Path "$dist\*" -DestinationPath "$OutDir\AutoPlantEverything-1.1.0.zip" -Force
+Compress-Archive -Path "$dist\*" -DestinationPath "$OutDir\AutoPlantEverything-1.1.1.zip" -Force
 Copy-Item -Force $dll.FullName $OutDir
 Pop-Location
 

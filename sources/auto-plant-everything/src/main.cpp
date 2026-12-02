@@ -1,4 +1,4 @@
-// Auto Plant Everything 1.1.0 - SKSE plugin (Skyrim SE/AE, Address Library)
+// Auto Plant Everything 1.1.1 - SKSE plugin (Skyrim SE/AE, Address Library)
 //
 // Makes everything harvestable in your load order plantable in Hearthfire-style
 // planters - herbs, crops, mushrooms, eggs from nests, hanging moss, honeycomb -
@@ -39,7 +39,7 @@ namespace {
     constexpr std::uint32_t kPlantableBase = 0x008247;  // flPlanterPlantableItem
     constexpr std::uint32_t kPlantedBase   = 0x008246;  // flPlanterPlantedFlora
     constexpr auto kHearthfire = "HearthFires.esm"sv;
-    constexpr auto kVersion = "1.1.0"sv;
+    constexpr auto kVersion = "1.1.1"sv;
 
     struct Settings {
         bool enabled = true;
@@ -123,7 +123,7 @@ namespace {
 
     // ---- FormList helpers -----------------------------------------------------
     // A FormList holds plugin entries in `forms` and anything added at runtime
-    // (Papyrus AddForm, FormList Manipulator, this plugin) in scriptAddedTempForms.
+    // (Papyrus AddForm, FormList Manipulator, this plugin) at the end of `forms` (created 0xFF forms go to scriptAddedTempForms).
     // The planter script reads both, plugin entries first, so both must be counted.
     std::size_t ListSize(const RE::BGSListForm* list) {
         if (!list) return 0;
@@ -146,31 +146,36 @@ namespace {
         return v;
     }
 
-    // Script-added part only (what a save stores and restores).
+    // Script-added part only (what a save stores and restores). The game keeps
+    // script-added permanent forms as the last scriptAddedFormCount entries of
+    // `forms`; scriptAddedTempForms only holds created (0xFF) forms, never plants.
     std::vector<RE::FormID> ScriptAdded(const RE::BGSListForm* list) {
         std::vector<RE::FormID> v;
-        if (list && list->scriptAddedTempForms) {
-            for (const auto id : *list->scriptAddedTempForms) v.push_back(id);
-        }
+        if (!list) return v;
+        const std::size_t n = list->forms.size();
+        const std::size_t sa = (std::min)(static_cast<std::size_t>(list->scriptAddedFormCount), n);
+        for (std::size_t i = n - sa; i < n; ++i) v.push_back(list->forms[static_cast<std::uint32_t>(i)] ? list->forms[static_cast<std::uint32_t>(i)]->GetFormID() : 0);
         return v;
     }
 
     // Writes the script-added part of a list exactly as given, keeping order and
     // duplicates. AddForm skips forms already present, which would break the
-    // index pairing, so entries are written straight into the game's own array.
+    // index pairing, so the tail of the game's own array is rewritten directly.
     bool SetScriptAdded(RE::BGSListForm* list, const std::vector<RE::FormID>& ids) {
         if (!list) return false;
-        if (!list->scriptAddedTempForms) {
-            if (ids.empty()) return true;
-            auto* first = RE::TESForm::LookupByID(ids.front());
-            if (!first) return false;
-            list->AddForm(first);  // lets the game allocate the array on its own heap
-            if (!list->scriptAddedTempForms) return false;
+        std::vector<RE::TESForm*> add;
+        add.reserve(ids.size());
+        for (const auto id : ids) {
+            auto* f = RE::TESForm::LookupByID(id);
+            if (!f) return false;   // checked before touching the list
+            add.push_back(f);
         }
-        auto& arr = *list->scriptAddedTempForms;
-        arr.clear();
-        for (const auto id : ids) arr.push_back(id);
-        list->scriptAddedFormCount = static_cast<std::uint32_t>(arr.size());
+        const std::size_t n = list->forms.size();
+        const std::size_t sa = (std::min)(static_cast<std::size_t>(list->scriptAddedFormCount), n);
+        const std::size_t base = n - sa;
+        while (list->forms.size() > base) list->forms.pop_back();
+        for (auto* f : add) list->forms.push_back(f);
+        list->scriptAddedFormCount = static_cast<std::uint32_t>(add.size());
         return true;
     }
 

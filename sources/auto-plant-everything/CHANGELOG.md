@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1 — 2026-12-02
+- Fixes 1.1.0 adding no plants ("Could not write the planter lists"). Plants added at
+  runtime live at the end of the list's main array, not in the temporary-forms array;
+  1.1.0 looked in the wrong place. Reading and repairing the saved pairs now use the right array.
+
 ## 1.1.0 — 2026-11-30
 - Fixes planters growing the wrong plant in older saves (for example Trama Root growing
   Milk Thistle). A save stores its own copy of the planter lists, and a copy written by an
