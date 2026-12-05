@@ -75,13 +75,10 @@ target_precompile_headers(
 
 target_sources(
 	${PROJECT_NAME}
+	INTERFACE
+	"$<BUILD_INTERFACE:CommonLibSSE.natvis>"
 	PRIVATE
 	${CMAKE_CURRENT_BINARY_DIR}/version.rc
 )
 
 
-
-# 1.7.104 rebuild: Xbyak is needed by utils/Trampoline.h
-find_package(xbyak CONFIG REQUIRED)
-target_link_libraries(${PROJECT_NAME} PRIVATE xbyak::xbyak)
-target_compile_definitions(${PROJECT_NAME} PRIVATE SKSE_SUPPORT_XBYAK=1 NOMINMAX)

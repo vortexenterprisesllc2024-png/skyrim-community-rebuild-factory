@@ -41,7 +41,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path "$env:VCPKG_DEFAULT_BINARY_CACHE" | Out-Null
           $fail = @()
-          foreach ($n in 'InfinityUI','CompassNavigationOverhaul') { try { .\ci\build-compass-rebuild.ps1 -Name $n } catch { Write-Host "BUILD FAILED $n : $_"; $fail += $n; Set-Location $env:GITHUB_WORKSPACE } }
+          foreach ($n in 'InfinityUI','CompassNavigationOverhaul') { try { .\ci\build-compass-rebuild.ps1 -Name $n -ExtraDefs $(if ($n -eq 'InfinityUI') { '-DENABLE_COMMONLIBSSE_TESTING' } else { '' }) } catch { Write-Host "BUILD FAILED $n : $_"; $fail += $n; Set-Location $env:GITHUB_WORKSPACE } }
           if ($fail.Count) { throw "failed: $($fail -join ', ')" }
 
       - name: Save vcpkg binary cache (even if the plugin build failed)
