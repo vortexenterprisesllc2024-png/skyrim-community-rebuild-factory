@@ -55,3 +55,7 @@ claude_replace("${SOURCE_PATH}/include/RE/P/PlayerCharacter.h" "RelocateMemberIf
 # SKSEPlugin_Version is a PluginDeclaration; its struct-compatibility dword is SKSE's versionIndependenceEx.
 claude_replace("${SOURCE_PATH}/include/SKSE/Interfaces.h" "Dependent = 0," "Dependent = 2,  // Claude backport: | kVersionIndependentEx_AddressLibraryV5")
 claude_replace("${SOURCE_PATH}/include/SKSE/Interfaces.h" "Independent = 1\n" "Independent = 3\n")
+# Runtime detection: this CommonLib only knew minor 6 as AE, so 1.7.x was classed SE (wrong IDs, wrong address
+# library file name "version-1-7-104-0.bin"). Found by Grokbot 2026-12-05. Treat minor 7 as AE too.
+claude_replace("${SOURCE_PATH}/include/REL/Relocation.h" "case 6:\n\t\t\t\t\t_instance._runtime = Runtime::AE;" "case 6:\n\t\t\t\t\tcase 7:\n\t\t\t\t\t_instance._runtime = Runtime::AE;")
+claude_replace("${SOURCE_PATH}/include/REL/Relocation.h" "case 6:\n\t\t\t\t\t_runtime = Runtime::AE;" "case 6:\n\t\t\t\t\tcase 7:\n\t\t\t\t\t_runtime = Runtime::AE;")
