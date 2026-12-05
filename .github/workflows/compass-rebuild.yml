@@ -1,0 +1,85 @@
+# Rebuilds Infinity UI and Compass Navigation Overhaul (alexsylex, MIT) for Skyrim AE 1.7.104 / Address Library format 5.
+# Source snapshots in sources/compass-rebuild/ (see UPSTREAM.txt).
+# CommonLib comes in exactly as for the factory's OIF rebuild (ci/build-compass-rebuild.ps1).
+# The finished DLL and Vortex/Nexus zip are committed back to this branch under releases/compass-rebuild/.
+name: Build Compass rebuild
+
+on:
+  push:
+    branches: [cno-iui-rebuild]
+    paths:
+      - "sources/compass-rebuild/**"
+      - "ci/build-compass-rebuild.ps1"
+      - ".github/workflows/compass-rebuild.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: compass-rebuild
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore vcpkg binary cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}\vcpkg-bincache
+          key: vcpkg-bincache-compass-rebuild-${{ hashFiles('ci/build-compass-rebuild.ps1', 'ci/common.ps1') }}
+          restore-keys: vcpkg-bincache-compass-rebuild-
+
+      - name: Build (CommonLibSSE-NG 8 via OIF overlay port, same as the factory's OIF rebuild)
+        shell: pwsh
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-bincache
+          VCPKG_FEATURE_FLAGS: manifests,binarycaching
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:VCPKG_DEFAULT_BINARY_CACHE" | Out-Null
+          $fail = @()
+          foreach ($n in 'InfinityUI','CompassNavigationOverhaul') { try { .\ci\build-compass-rebuild.ps1 -Name $n } catch { Write-Host "BUILD FAILED $n : $_"; $fail += $n; Set-Location $env:GITHUB_WORKSPACE } }
+          if ($fail.Count) { throw "failed: $($fail -join ', ')" }
+
+      - name: Save vcpkg binary cache (even if the plugin build failed)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}\vcpkg-bincache
+          key: vcpkg-bincache-compass-rebuild-${{ hashFiles('ci/build-compass-rebuild.ps1', 'ci/common.ps1') }}-${{ github.run_id }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compass-rebuild
+          path: releases/compass-rebuild/
+          if-no-files-found: warn
+
+  commit:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: compass-rebuild
+          path: releases/compass-rebuild/
+      - name: Commit build outputs
+        shell: bash
+        run: |
+          set -e
+          git config user.name "rebuild-factory[bot]"
+          git config user.email "vortexenterprisesllc2024+factory@users.noreply.github.com"
+          git add -A releases/compass-rebuild
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -m "releases/compass-rebuild: build outputs (run ${{ github.run_id }})"
+          for i in 1 2 3; do
+            if git push origin HEAD:${{ github.ref_name }}; then exit 0; fi
+            git pull --rebase origin ${{ github.ref_name }}
+          done
+          git push origin HEAD:${{ github.ref_name }}
