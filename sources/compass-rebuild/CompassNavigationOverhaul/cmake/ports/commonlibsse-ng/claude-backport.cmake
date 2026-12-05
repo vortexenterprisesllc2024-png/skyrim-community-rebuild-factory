@@ -52,3 +52,6 @@ set(CLAUDE_V5_BLOCK [=[{	// Claude backport: Address Library format 5 (Skyrim 1.
 claude_replace("${SOURCE_PATH}/include/REL/Relocation.h" "${CLAUDE_V5_ANCHOR}" "${CLAUDE_V5_BLOCK}${CLAUDE_V5_ANCHOR}")
 claude_replace("${SOURCE_PATH}/include/SKSE/Interfaces.h" "std::uint8_t        padding1 : 7 = 0;" "std::uint8_t        padding1 : 7 = 1;  // Claude backport: bit 1 of this dword = AddressLibraryV5")
 claude_replace("${SOURCE_PATH}/include/RE/P/PlayerCharacter.h" "RelocateMemberIfNewer<PLAYER_RUNTIME_DATA>(SKSE::RUNTIME_SSE_1_6_629, this, 0x3D8, 0x3E0)" "RelocateMemberIfNewer<PLAYER_RUNTIME_DATA>(SKSE::RUNTIME_SSE_1_6_629, this, 0x3D8, (REL::Module::get().version().compare(REL::Version(1, 7, 99, 0)) == std::strong_ordering::less ? 0x3E0 : 0x3E8))")
+# SKSEPlugin_Version is a PluginDeclaration; its struct-compatibility dword is SKSE's versionIndependenceEx.
+claude_replace("${SOURCE_PATH}/include/SKSE/Interfaces.h" "Dependent = 0," "Dependent = 2,  // Claude backport: | kVersionIndependentEx_AddressLibraryV5")
+claude_replace("${SOURCE_PATH}/include/SKSE/Interfaces.h" "Independent = 1\n" "Independent = 3\n")

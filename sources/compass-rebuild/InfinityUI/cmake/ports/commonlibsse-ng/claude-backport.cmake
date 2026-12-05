@@ -51,3 +51,6 @@ set(CLAUDE_V5_BLOCK [=[{	// Claude backport: Address Library format 5 (Skyrim 1.
 			]=])
 claude_replace("${SOURCE_PATH}/src/REL/ID.cpp" "${CLAUDE_V5_ANCHOR}" "${CLAUDE_V5_BLOCK}${CLAUDE_V5_ANCHOR}")
 claude_replace("${SOURCE_PATH}/include/SKSE/Interfaces.h" "std::uint32_t       versionIndependenceEx = 0;" "std::uint32_t       versionIndependenceEx = 1 << 1;  // Claude backport: kVersionIndependentEx_AddressLibraryV5")
+# SKSEPlugin_Version is a PluginDeclaration; its struct-compatibility dword is SKSE's versionIndependenceEx.
+claude_replace("${SOURCE_PATH}/include/SKSE/Interfaces.h" "Dependent = 0," "Dependent = 2,  // Claude backport: | kVersionIndependentEx_AddressLibraryV5")
+claude_replace("${SOURCE_PATH}/include/SKSE/Interfaces.h" "Independent = 1\n" "Independent = 3\n")
