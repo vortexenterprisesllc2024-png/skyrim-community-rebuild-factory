@@ -1,4 +1,4 @@
-// Insert Attack Data 1.0.6 (clean rebuild) - SKSE plugin for Skyrim AE (Address Library)
+// Insert Attack Data 1.0.7 (clean rebuild) - SKSE plugin for Skyrim AE (Address Library)
 //
 // Same job and same JSON format as InsertAttackData (tktk11, MIT): on TESRace::LoadForm, add or
 // change BGSAttackData records from Data/Meshes/AttackData/*.json. Keys: behavior graph path,
@@ -139,26 +139,37 @@ namespace {
         }
     }
 
-    struct RaceLoad {
-        static bool thunk(RE::TESRace* a_race, RE::TESFile* a_file) {
-            const bool result = func(a_race, a_file);
+    // 1.0.7: no hook during plugin loading. The 1.0.5 and 1.0.6 builds both changed race tables inside
+    // TESRace::LoadForm and the game still crashed at startup (heap free-list overwritten with "attackSt",
+    // crash-2026-12-06-16-36-05). All races are now patched once, after every plugin has finished loading.
+    void PatchAllRaces() {
+        auto* dh = RE::TESDataHandler::GetSingleton();
+        if (!dh) { SKSE::log::error("No TESDataHandler; nothing patched."); return; }
+        std::uint32_t races = 0;
+        for (auto* race : dh->GetFormArray<RE::TESRace>()) {
             try {
-                OnRaceLoaded(a_race);
+                OnRaceLoaded(race);
+                ++races;
             } catch (const std::exception& e) {
-                SKSE::log::error("Race {:08X}: {}", a_race ? a_race->GetFormID() : 0, e.what());
+                SKSE::log::error("Race {:08X}: {}", race ? race->GetFormID() : 0, e.what());
             }
-            return result;
         }
-        static inline REL::Relocation<decltype(thunk)> func;
-    };
+        SKSE::log::info("Done: {} races checked after data load.", races);
+    }
+
+    void OnMessage(SKSE::MessagingInterface::Message* a_msg) {
+        if (a_msg && a_msg->type == SKSE::MessagingInterface::kDataLoaded) PatchAllRaces();
+    }
 }
 
 SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     SKSE::Init(skse);
-    SKSE::log::info("InsertAttackData 1.0.6 (clean rebuild) loaded.");
+    SKSE::log::info("InsertAttackData 1.0.7 (clean rebuild, patches after data load) loaded.");
     if (!LoadJsonFiles()) return true;
-    REL::Relocation<std::uintptr_t> vtbl{ RE::VTABLE_TESRace[0] };
-    RaceLoad::func = vtbl.write_vfunc(6, RaceLoad::thunk);
-    SKSE::log::info("Hooked TESRace::LoadForm.");
+    if (auto* messaging = SKSE::GetMessagingInterface(); !messaging || !messaging->RegisterListener(OnMessage)) {
+        SKSE::log::error("Could not register for the data-loaded message; nothing will be patched.");
+    } else {
+        SKSE::log::info("Waiting for data load; races are patched once all plugins are loaded.");
+    }
     return true;
 }
