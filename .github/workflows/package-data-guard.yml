@@ -1,0 +1,86 @@
+# Builds Package Data Guard (Jo Hoeflich's own SKSE plugin, source in sources/package-data-guard/).
+# Runs on every push to the package-data-guard branch that touches the source or this file.
+# CommonLib comes in exactly as for the factory's OIF rebuild (ci/build-package-data-guard.ps1).
+# The finished DLL and Vortex/Nexus zip are committed back to this branch under releases/package-data-guard/.
+name: Build Package Data Guard
+
+on:
+  push:
+    branches: [package-data-guard]
+    paths:
+      - "sources/package-data-guard/**"
+      - "ci/build-package-data-guard.ps1"
+      - ".github/workflows/package-data-guard.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: package-data-guard
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore vcpkg binary cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}\vcpkg-bincache
+          key: vcpkg-bincache-package-data-guard-${{ hashFiles('ci/build-package-data-guard.ps1', 'ci/common.ps1') }}
+          restore-keys: |
+            vcpkg-bincache-package-data-guard-
+            vcpkg-bincache-auto-plant-everything-
+            vcpkg-bincache-oif-
+            vcpkg-bincache-
+
+      - name: Build (CommonLibSSE-NG 8 via OIF overlay port, same as the factory's OIF rebuild)
+        shell: pwsh
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-bincache
+          VCPKG_FEATURE_FLAGS: manifests,binarycaching
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:VCPKG_DEFAULT_BINARY_CACHE" | Out-Null
+          .\ci\build-package-data-guard.ps1
+
+      - name: Save vcpkg binary cache (even if the plugin build failed)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}\vcpkg-bincache
+          key: vcpkg-bincache-package-data-guard-${{ hashFiles('ci/build-package-data-guard.ps1', 'ci/common.ps1') }}-${{ github.run_id }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-data-guard
+          path: releases/package-data-guard/
+          if-no-files-found: error
+
+  commit:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: package-data-guard
+          path: releases/package-data-guard/
+      - name: Commit build outputs
+        shell: bash
+        run: |
+          set -e
+          git config user.name "rebuild-factory[bot]"
+          git config user.email "vortexenterprisesllc2024+factory@users.noreply.github.com"
+          git add -A releases/package-data-guard
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -m "releases/package-data-guard: build outputs (run ${{ github.run_id }})"
+          for i in 1 2 3; do
+            if git push origin HEAD:${{ github.ref_name }}; then exit 0; fi
+            git pull --rebase origin ${{ github.ref_name }}
+          done
+          git push origin HEAD:${{ github.ref_name }}
