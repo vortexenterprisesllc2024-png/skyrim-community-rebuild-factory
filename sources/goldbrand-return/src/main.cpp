@@ -1,4 +1,4 @@
-// Goldbrand Return 1.1.0 - SKSE plugin for Skyrim AE 1.7.104
+// Goldbrand Return 1.2.0 - SKSE plugin for Skyrim AE 1.7.104
 //
 // Jo, Dec 7 2026: in ccBGSSSE005Dungeon01 the Creation Club Goldbrand (reference 0x818 in
 // ccbgssse005-goldbrand.esl, the quest's forced "goldbrand" alias) was not on its table.
@@ -54,17 +54,29 @@ namespace {
             }
         }
 
-        if (owned > 0) { SKSE::log::info("Player already has Goldbrand; nothing to do."); return; }
-        if (!cell || player->GetParentCell() != cell) { SKSE::log::info("Player is not in the Goldbrand dungeon; nothing done this load."); return; }
-
-        if (ref && !ref->IsMarkedForDeletion()) {
-            if (ref->IsDisabled()) ref->Enable(false);
-            ref->MoveTo(player);
-            SKSE::log::info("Goldbrand reference enabled and moved to the player.");
-        } else {
-            // The table's sword reference was taken and deleted by the game, but nobody has the sword: give it back.
+        if (owned == 0) {
+            if (!cell || player->GetParentCell() != cell) { SKSE::log::info("Player is not in the Goldbrand dungeon; nothing done this load."); return; }
+            if (ref && !ref->IsMarkedForDeletion()) {
+                if (ref->IsDisabled()) ref->Enable(false);
+                ref->MoveTo(player);
+                SKSE::log::info("Goldbrand reference enabled and moved to the player.");
+                return;  // the quest's own pickup script advances the quest
+            }
             player->AddObjectToContainer(weap, nullptr, 1, nullptr);
+            owned = 1;
             SKSE::log::info("Goldbrand reference was already used up and nobody has the sword; 1 Goldbrand added to the player.");
+        }
+
+        // 1.2: the quest moves 900 -> 1000 only from the pickup script on the table sword's alias
+        // (ccBGSSSE005_SetStageOnPickup). That sword reference is gone, so the stage is set here instead.
+        if (quest && quest->GetCurrentStageID() == 900) {
+            auto* factory = RE::IFormFactory::GetConcreteFormFactoryByType<RE::Script>();
+            if (auto* script = factory ? factory->Create() : nullptr) {
+                script->SetCommand("setstage ccBGSSSE005_MainQuest 1000"sv);
+                script->CompileAndRun(nullptr);
+                delete script;
+                SKSE::log::info("Player has Goldbrand at quest stage 900; ran setstage ccBGSSSE005_MainQuest 1000. Stage now {}.", quest->GetCurrentStageID());
+            }
         }
     }
 
@@ -77,7 +89,7 @@ namespace {
 
 SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     SKSE::Init(skse);
-    SKSE::log::info("Goldbrand Return 1.1.0 loaded.");
+    SKSE::log::info("Goldbrand Return 1.2.0 loaded.");
     SKSE::GetMessagingInterface()->RegisterListener(OnMessage);
     return true;
 }
