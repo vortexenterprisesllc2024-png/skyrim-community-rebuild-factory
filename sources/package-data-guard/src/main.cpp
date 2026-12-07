@@ -16,7 +16,7 @@ namespace {
 
     std::uintptr_t ReadPtr(std::uintptr_t a, bool& ok) {
         __try { ok = true; return *reinterpret_cast<std::uintptr_t*>(a); }
-        __except (EXCEPTION_EXECUTE_HANDLER) { ok = false; return 0; }
+        __except (1) { ok = false; return 0; }
     }
 
     // Called from the stub with the fetched entry in rcx; returns it, or 0 if unusable.
@@ -38,9 +38,8 @@ namespace {
         const auto base = REL::Module::get().base();
         g_imgLo = base;
         // exact image size from the PE header
-        const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
-        const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
-        g_imgHi = base + nt->OptionalHeader.SizeOfImage;
+        const auto lfanew = *reinterpret_cast<const std::int32_t*>(base + 0x3C);
+        g_imgHi = base + *reinterpret_cast<const std::uint32_t*>(base + lfanew + 0x50);  // OptionalHeader.SizeOfImage
 
         const REL::Relocation<std::uintptr_t> fn{ REL::ID(28181) };
         const auto site = fn.address() + 0xF7;
