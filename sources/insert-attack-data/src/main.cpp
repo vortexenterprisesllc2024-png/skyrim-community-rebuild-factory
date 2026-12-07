@@ -1,4 +1,4 @@
-// Insert Attack Data 1.0.7 (clean rebuild) - SKSE plugin for Skyrim AE (Address Library)
+// Insert Attack Data 1.0.8 (clean rebuild) - SKSE plugin for Skyrim AE (Address Library)
 //
 // Same job and same JSON format as InsertAttackData (tktk11, MIT): on TESRace::LoadForm, add or
 // change BGSAttackData records from Data/Meshes/AttackData/*.json. Keys: behavior graph path,
@@ -14,6 +14,9 @@
 #include <fstream>
 #include <map>
 #include <unordered_map>
+#include <unordered_set>
+#include <algorithm>
+#include <vector>
 
 namespace {
     using json = nlohmann::json;
@@ -142,19 +145,54 @@ namespace {
     // 1.0.7: no hook during plugin loading. The 1.0.5 and 1.0.6 builds both changed race tables inside
     // TESRace::LoadForm and the game still crashed at startup (heap free-list overwritten with "attackSt",
     // crash-2026-12-06-16-36-05). All races are now patched once, after every plugin has finished loading.
+    // Raw view of a BGSAttackDataMap's hash-table storage (map at +0x10, entries pointer at +0x38).
+    void* EntriesOf(RE::BGSAttackDataMap* m) { return m ? *reinterpret_cast<void**>(reinterpret_cast<std::uint8_t*>(m) + 0x38) : nullptr; }
+
+    // SEH wrapper: a race whose table is already damaged is skipped instead of taking the game down.
+    bool SafePatch(RE::TESRace* race) {
+        __try {
+            OnRaceLoaded(race);
+            return true;
+        } __except (1) {
+            return false;
+        }
+    }
+
+    // 1.0.8: two different attack-data maps that point at the SAME storage are not safe to grow: growing one
+    // frees storage the other still uses. Such races are logged and left as they are.
     void PatchAllRaces() {
         auto* dh = RE::TESDataHandler::GetSingleton();
         if (!dh) { SKSE::log::error("No TESDataHandler; nothing patched."); return; }
-        std::uint32_t races = 0;
-        for (auto* race : dh->GetFormArray<RE::TESRace>()) {
-            try {
-                OnRaceLoaded(race);
-                ++races;
-            } catch (const std::exception& e) {
-                SKSE::log::error("Race {:08X}: {}", race ? race->GetFormID() : 0, e.what());
+        auto& races = dh->GetFormArray<RE::TESRace>();
+
+        std::unordered_map<void*, std::vector<RE::BGSAttackDataMap*>> byEntries;
+        for (auto* race : races) {
+            if (!race || !race->attackDataMap) continue;
+            auto* m = race->attackDataMap.get();
+            auto& v = byEntries[EntriesOf(m)];
+            if (std::find(v.begin(), v.end(), m) == v.end()) v.push_back(m);
+        }
+        std::unordered_set<RE::BGSAttackDataMap*> unsafe;
+        for (auto& [entries, maps] : byEntries) {
+            if (entries && maps.size() > 1) for (auto* m : maps) unsafe.insert(m);
+        }
+        SKSE::log::info("{} distinct attack-data maps; {} share storage with another map.", byEntries.size(), unsafe.size());
+
+        std::uint32_t done = 0, skippedShared = 0, failed = 0;
+        for (auto* race : races) {
+            if (!race) continue;
+            if (race->attackDataMap && unsafe.contains(race->attackDataMap.get())) {
+                ++skippedShared;
+                SKSE::log::warn("Skipped {} [{:08X}]: its attack-data storage is shared with another race.", race->formEditorID.c_str(), race->GetFormID());
+                continue;
+            }
+            if (SafePatch(race)) ++done;
+            else {
+                ++failed;
+                SKSE::log::error("Race {:08X} {}: attack-data table was already damaged; left as is.", race->GetFormID(), race->formEditorID.c_str());
             }
         }
-        SKSE::log::info("Done: {} races checked after data load.", races);
+        SKSE::log::info("Done: {} races checked, {} skipped (shared storage), {} damaged.", done, skippedShared, failed);
     }
 
     void OnMessage(SKSE::MessagingInterface::Message* a_msg) {
@@ -164,7 +202,7 @@ namespace {
 
 SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     SKSE::Init(skse);
-    SKSE::log::info("InsertAttackData 1.0.7 (clean rebuild, patches after data load) loaded.");
+    SKSE::log::info("InsertAttackData 1.0.8 (clean rebuild, patches after data load, guarded) loaded.");
     if (!LoadJsonFiles()) return true;
     if (auto* messaging = SKSE::GetMessagingInterface(); !messaging || !messaging->RegisterListener(OnMessage)) {
         SKSE::log::error("Could not register for the data-loaded message; nothing will be patched.");

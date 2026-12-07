@@ -5,7 +5,7 @@
 param(
     [string]$CommonLibRef = 'd13d10a0ccb4945870eb841bf1ad8a6cf5ed84dd',
     [string]$VcpkgRef = 'master',
-    [string]$OutDir = "$env:GITHUB_WORKSPACE\releases\insert-attack-data\1.0.7"
+    [string]$OutDir = "$env:GITHUB_WORKSPACE\releases\insert-attack-data\1.0.8"
 )
 . "$PSScriptRoot\common.ps1"
 
@@ -95,7 +95,7 @@ $dist = "$env:RUNNER_TEMP\pnf-dist"
 Remove-Item -Recurse -Force $dist -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path "$dist\SKSE\Plugins" | Out-Null
 Copy-Item $dll.FullName "$dist\SKSE\Plugins\"
-Compress-Archive -Path "$dist\*" -DestinationPath "$OutDir\InsertAttackData-1.0.7.zip" -Force
+Compress-Archive -Path "$dist\*" -DestinationPath "$OutDir\InsertAttackData-1.0.8.zip" -Force
 Copy-Item -Force $dll.FullName $OutDir
 Pop-Location
 
