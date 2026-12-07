@@ -5,7 +5,7 @@
 param(
     [string]$CommonLibRef = 'd13d10a0ccb4945870eb841bf1ad8a6cf5ed84dd',
     [string]$VcpkgRef = 'master',
-    [string]$OutDir = "$env:GITHUB_WORKSPACE\releases\goldbrand-return\1.0.0"
+    [string]$OutDir = "$env:GITHUB_WORKSPACE\releases\goldbrand-return\1.1.0"
 )
 . "$PSScriptRoot\common.ps1"
 
@@ -23,7 +23,7 @@ Copy-Item -Recurse -Force "$proj\*" $work
 @'
 {
   "name": "goldbrandreturn",
-  "version-string": "1.0.0",
+  "version-string": "1.1.0",
   "dependencies": [ "commonlibsse-ng", "directxtk", "spdlog" ]
 }
 '@ | Out-File -Encoding ascii "$work\vcpkg.json"
@@ -95,7 +95,7 @@ $dist = "$env:RUNNER_TEMP\pnf-dist"
 Remove-Item -Recurse -Force $dist -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path "$dist\SKSE\Plugins" | Out-Null
 Copy-Item $dll.FullName "$dist\SKSE\Plugins\"
-Compress-Archive -Path "$dist\*" -DestinationPath "$OutDir\GoldbrandReturn-1.0.0.zip" -Force
+Compress-Archive -Path "$dist\*" -DestinationPath "$OutDir\GoldbrandReturn-1.1.0.zip" -Force
 Copy-Item -Force $dll.FullName $OutDir
 Pop-Location
 

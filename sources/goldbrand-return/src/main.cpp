@@ -1,4 +1,4 @@
-// Goldbrand Return 1.0.0 - SKSE plugin for Skyrim AE 1.7.104
+// Goldbrand Return 1.1.0 - SKSE plugin for Skyrim AE 1.7.104
 //
 // Jo, Dec 7 2026: in ccBGSSSE005Dungeon01 the Creation Club Goldbrand (reference 0x818 in
 // ccbgssse005-goldbrand.esl, the quest's forced "goldbrand" alias) was not on its table.
@@ -11,6 +11,13 @@ namespace {
     const RE::NiPoint3 kTablePos{ -4922.8257f, -46.5454f, -352.9464f };
     const RE::NiPoint3 kTableRot{ 0.0f, 0.0f, 3.0415933f };
 
+    std::int32_t CountOf(RE::TESObjectREFR* who, RE::TESBoundObject* item) {
+        if (!who || !item) return 0;
+        std::int32_t n = 0;
+        for (auto& [obj, data] : who->GetInventoryCounts()) if (obj == item) n += data;
+        return n;
+    }
+
     void Check() {
         auto* dh = RE::TESDataHandler::GetSingleton();
         auto* player = RE::PlayerCharacter::GetSingleton();
@@ -18,32 +25,46 @@ namespace {
         auto* ref = dh->LookupForm<RE::TESObjectREFR>(kRef, kPlugin);
         auto* weap = dh->LookupForm<RE::TESObjectWEAP>(kWeap, kPlugin);
         auto* quest = dh->LookupForm<RE::TESQuest>(kQuest, kPlugin);
-        auto* cell = dh->LookupForm<RE::TESObjectCELL>(kCell, kPlugin);
-        if (!ref || !weap) { SKSE::log::error("Goldbrand forms not found (is {} active?)", kPlugin); return; }
+        auto* cell = RE::TESForm::LookupByID<RE::TESObjectCELL>(0x01002FD3);  // ccBGSSSE005Dungeon01 (keeps Update.esm's id)
+        if (!weap) { SKSE::log::error("Goldbrand weapon not found (is {} active?)", kPlugin); return; }
 
+        RE::TESBoundObject* variants[3]{
+            weap,
+            dh->LookupForm<RE::TESObjectWEAP>(0x126596, "LegacyoftheDragonborn.esm"sv),              // Goldbrand (CC Replaced)
+            dh->LookupForm<RE::TESObjectWEAP>(0xD63, "Lore Weapon Expansion - Goldbrand.esp"sv) };   // lore Goldbrand
         std::int32_t owned = 0;
-        for (auto& [obj, data] : player->GetInventoryCounts()) if (obj == weap) owned += data;
-        auto* where = ref->GetParentCell();
-        const auto pos = ref->GetPosition();
-        const auto stage = quest ? quest->GetCurrentStageID() : 0;
-        SKSE::log::info("Goldbrand ref {:08X}: disabled={} deleted={} cell={:08X} pos=({:.0f},{:.0f},{:.0f}) base={:08X}; player owns {}; quest stage {}; player cell {:08X}",
-            ref->GetFormID(), ref->IsDisabled(), ref->IsMarkedForDeletion(), where ? where->GetFormID() : 0, pos.x, pos.y, pos.z,
-            ref->GetBaseObject() ? ref->GetBaseObject()->GetFormID() : 0, owned, stage,
-            player->GetParentCell() ? player->GetParentCell()->GetFormID() : 0);
+        for (auto* v : variants) owned += CountOf(player, v);
+
+        if (ref) {
+            auto* where = ref->GetParentCell();
+            const auto pos = ref->GetPosition();
+            SKSE::log::info("Goldbrand ref {:08X}: disabled={} deleted={} cell={:08X} pos=({:.0f},{:.0f},{:.0f})",
+                ref->GetFormID(), ref->IsDisabled(), ref->IsMarkedForDeletion(), where ? where->GetFormID() : 0, pos.x, pos.y, pos.z);
+        }
+        SKSE::log::info("Player owns {} Goldbrand (all versions); quest stage {}; player cell {:08X}", owned,
+            quest ? quest->GetCurrentStageID() : 0, player->GetParentCell() ? player->GetParentCell()->GetFormID() : 0);
+
+        // Who else is carrying it? (followers, anyone loaded)
+        if (auto* pl = RE::ProcessLists::GetSingleton()) {
+            for (auto& h : pl->highActorHandles) {
+                auto a = h.get();
+                if (!a) continue;
+                for (auto* v : variants) if (const auto n = CountOf(a.get(), v); n > 0)
+                    SKSE::log::info("  {} [{:08X}] carries {} x {:08X}", a->GetName(), a->GetFormID(), n, v->GetFormID());
+            }
+        }
 
         if (owned > 0) { SKSE::log::info("Player already has Goldbrand; nothing to do."); return; }
-        if (quest && quest->IsCompleted()) { SKSE::log::info("Quest already completed; nothing to do."); return; }
         if (!cell || player->GetParentCell() != cell) { SKSE::log::info("Player is not in the Goldbrand dungeon; nothing done this load."); return; }
-        if (ref->IsMarkedForDeletion()) { SKSE::log::warn("The Goldbrand reference is deleted; cannot restore it."); return; }
 
-        const bool atTable = where == cell && pos.GetDistance(kTablePos) < 60.0f;
-        if (ref->IsDisabled()) ref->Enable(false);
-        if (where == cell) {
-            if (!atTable) { ref->SetPosition(kTablePos); ref->SetAngle(kTableRot); }
-            SKSE::log::info("Goldbrand enabled and set on its table.");
-        } else {
+        if (ref && !ref->IsMarkedForDeletion()) {
+            if (ref->IsDisabled()) ref->Enable(false);
             ref->MoveTo(player);
-            SKSE::log::info("Goldbrand was in another cell; moved to the player.");
+            SKSE::log::info("Goldbrand reference enabled and moved to the player.");
+        } else {
+            // The table's sword reference was taken and deleted by the game, but nobody has the sword: give it back.
+            player->AddObjectToContainer(weap, nullptr, 1, nullptr);
+            SKSE::log::info("Goldbrand reference was already used up and nobody has the sword; 1 Goldbrand added to the player.");
         }
     }
 
@@ -56,7 +77,7 @@ namespace {
 
 SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     SKSE::Init(skse);
-    SKSE::log::info("Goldbrand Return 1.0.0 loaded.");
+    SKSE::log::info("Goldbrand Return 1.1.0 loaded.");
     SKSE::GetMessagingInterface()->RegisterListener(OnMessage);
     return true;
 }
