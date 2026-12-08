@@ -17,9 +17,25 @@ namespace {
         return file && _stricmp(file->GetFilename().data(), "TheNewGentleman.esp") == 0;
     }
 
+    std::atomic<bool> g_reported{ false };
+
+    void Report(RE::PlayerCharacter* player) {
+        auto* body = player->GetWornArmor(Slot::kBody);
+        auto* s52 = player->GetWornArmor(Slot::kModPelvisSecondary);
+        SKSE::log::info("Player: body slot {:08X}, slot 52 {:08X}", body ? body->GetFormID() : 0, s52 ? s52->GetFormID() : 0);
+        std::uint32_t n = 0;
+        for (auto& [obj, data] : player->GetInventory()) {
+            if (!obj || !FromTNG(obj)) continue;
+            ++n;
+            SKSE::log::info("  TNG item in inventory: {:08X} x{} worn={}", obj->GetFormID(), data.first, data.second && data.second->IsWorn());
+        }
+        if (!n) SKSE::log::info("  No TNG items in the player's inventory.");
+    }
+
     void Check() {
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player || !player->Is3DLoaded()) return;
+        if (!g_reported.exchange(true)) Report(player);
         if (player->GetWornArmor(Slot::kBody) || player->GetWornArmor(Slot::kModPelvisSecondary)) return;
         RE::TESObjectARMO* item = nullptr;
         for (auto& [obj, data] : player->GetInventory()) {
@@ -32,11 +48,11 @@ namespace {
         if (!item) return;
         RE::ActorEquipManager::GetSingleton()->EquipObject(player, item, nullptr, 1, nullptr, false, false, false, true);
         const auto n = ++g_fixed;
-        if (n <= 50 || n % 100 == 0) SKSE::log::info("Re-equipped TNG item {:08X} on the player (#{}).", item->GetFormID(), n);
+        if (n <= 50 || n % 100 == 0) { SKSE::log::info("Re-equipped TNG item {:08X} on the player (#{}).", item->GetFormID(), n); g_reported = false; }
     }
 
     void OnMessage(SKSE::MessagingInterface::Message* m) {
-        if (m && (m->type == SKSE::MessagingInterface::kPostLoadGame || m->type == SKSE::MessagingInterface::kNewGame)) g_ready = true;
+        if (m && (m->type == SKSE::MessagingInterface::kPostLoadGame || m->type == SKSE::MessagingInterface::kNewGame)) { g_ready = true; g_reported = false; }
     }
 }
 
