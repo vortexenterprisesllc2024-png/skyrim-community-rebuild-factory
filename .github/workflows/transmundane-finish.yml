@@ -1,23 +1,23 @@
-# Builds Goldbrand Return (Jo Hoeflich's own SKSE plugin, source in sources/goldbrand-return/).
-# Runs on every push to the goldbrand-return branch that touches the source or this file.
-# CommonLib comes in exactly as for the factory's OIF rebuild (ci/build-goldbrand-return.ps1).
-# The finished DLL and Vortex/Nexus zip are committed back to this branch under releases/goldbrand-return/.
-name: Build Goldbrand Return
+# Builds Transmundane Finish (Jo Hoeflich's own SKSE plugin, source in sources/transmundane-finish/).
+# Runs on every push to the transmundane-finish branch that touches the source or this file.
+# CommonLib comes in exactly as for the factory's OIF rebuild (ci/build-transmundane-finish.ps1).
+# The finished DLL and Vortex/Nexus zip are committed back to this branch under releases/transmundane-finish/.
+name: Build Transmundane Finish
 
 on:
   push:
-    branches: [goldbrand-return]
+    branches: [transmundane-finish]
     paths:
-      - "sources/goldbrand-return/**"
-      - "ci/build-goldbrand-return.ps1"
-      - ".github/workflows/goldbrand-return.yml"
+      - "sources/transmundane-finish/**"
+      - "ci/build-transmundane-finish.ps1"
+      - ".github/workflows/transmundane-finish.yml"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: goldbrand-return
+  group: transmundane-finish
   cancel-in-progress: true
 
 jobs:
@@ -30,9 +30,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}\vcpkg-bincache
-          key: vcpkg-bincache-goldbrand-return-${{ hashFiles('ci/build-goldbrand-return.ps1', 'ci/common.ps1') }}
+          key: vcpkg-bincache-transmundane-finish-${{ hashFiles('ci/build-transmundane-finish.ps1', 'ci/common.ps1') }}
           restore-keys: |
-            vcpkg-bincache-goldbrand-return-
+            vcpkg-bincache-transmundane-finish-
             vcpkg-bincache-auto-plant-everything-
             vcpkg-bincache-oif-
             vcpkg-bincache-
@@ -44,19 +44,19 @@ jobs:
           VCPKG_FEATURE_FLAGS: manifests,binarycaching
         run: |
           New-Item -ItemType Directory -Force -Path "$env:VCPKG_DEFAULT_BINARY_CACHE" | Out-Null
-          .\ci\build-goldbrand-return.ps1
+          .\ci\build-transmundane-finish.ps1
 
       - name: Save vcpkg binary cache (even if the plugin build failed)
         if: always()
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}\vcpkg-bincache
-          key: vcpkg-bincache-goldbrand-return-${{ hashFiles('ci/build-goldbrand-return.ps1', 'ci/common.ps1') }}-${{ github.run_id }}
+          key: vcpkg-bincache-transmundane-finish-${{ hashFiles('ci/build-transmundane-finish.ps1', 'ci/common.ps1') }}-${{ github.run_id }}
 
       - uses: actions/upload-artifact@v4
         with:
-          name: goldbrand-return
-          path: releases/goldbrand-return/
+          name: transmundane-finish
+          path: releases/transmundane-finish/
           if-no-files-found: error
 
   commit:
@@ -68,17 +68,17 @@ jobs:
           ref: ${{ github.ref }}
       - uses: actions/download-artifact@v4
         with:
-          name: goldbrand-return
-          path: releases/goldbrand-return/
+          name: transmundane-finish
+          path: releases/transmundane-finish/
       - name: Commit build outputs
         shell: bash
         run: |
           set -e
           git config user.name "rebuild-factory[bot]"
           git config user.email "vortexenterprisesllc2024+factory@users.noreply.github.com"
-          git add -A releases/goldbrand-return
+          git add -A releases/transmundane-finish
           if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
-          git commit -m "releases/goldbrand-return: build outputs (run ${{ github.run_id }})"
+          git commit -m "releases/transmundane-finish: build outputs (run ${{ github.run_id }})"
           for i in 1 2 3; do
             if git push origin HEAD:${{ github.ref_name }}; then exit 0; fi
             git pull --rebase origin ${{ github.ref_name }}
