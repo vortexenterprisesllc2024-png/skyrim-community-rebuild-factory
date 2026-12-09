@@ -1,0 +1,28 @@
+# BUILD-NOTES - Transmundane Finish - Skyrim AE 1.7.104.0 / SKSE 2.3.1 / Address Library format 5
+
+Community rebuild. Not an official author build. Built on a GitHub Actions `windows-latest` runner by the
+skyrim-community-rebuild-factory workflow (run 48421516875, 2026-12-09 22:51 UTC).
+
+| Field | Value |
+|---|---|
+| Source | sources/transmundane-finish (Jo Hoeflich, original work) |
+| CommonLib | alandtse/CommonLibVR branch ng, commit `d13d10a0ccb4945870eb841bf1ad8a6cf5ed84dd` (CommonLibSSE-NG 8.0.1) via OIF 1.6.8's overlay port, patched as in ci/build-oif.ps1 |
+| vcpkg | microsoft/vcpkg `de4539ca8ae7e5b9fcc6dcd3009c14d392a0e7e3`, triplet x64-windows-static-md (release only) |
+| Build | Visual Studio 17 2022, x64, Release, /MD |
+| DLL | `TransmundaneFinish.dll` |
+| DLL size | 605184 bytes |
+| DLL SHA256 | `fabd78889aebc457d07b069395835b50acd3fa2be20be6ddfeaa2af9ae0d661e` |
+| Compiler | MSVC (Visual Studio 2022, v143) on windows-latest; see workflow log for exact `cl.exe` version |
+| Smoke test | NOT TESTED by the workflow - Jo must SKSE-boot to main menu + in-game check before this counts |
+
+## Licence note
+
+CommonLibSSE-NG relicensed to GPL-3.0-or-later (with the Modding Exception) on 2026-07-25, before format-5
+support was added. Every DLL linked against it is a GPL-3.0-or-later combined work, so the matching source
+(this plugin's tree as patched + the CommonLib commit above) ships next to the binary as `*-rebuild-src.zip`.
+The plugin's own code keeps its upstream licence (see LICENSE in this folder).
+
+## Caveats
+
+- Own plugin, not a rebuild of someone else's mod.
+
