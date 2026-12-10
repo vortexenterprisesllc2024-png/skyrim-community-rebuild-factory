@@ -1,23 +1,23 @@
-# Builds Transmundane Finish (Jo Hoeflich's own SKSE plugin, source in sources/transmundane-finish/).
-# Runs on every push to the transmundane-finish branch that touches the source or this file.
-# CommonLib comes in exactly as for the factory's OIF rebuild (ci/build-transmundane-finish.ps1).
-# The finished DLL and Vortex/Nexus zip are committed back to this branch under releases/transmundane-finish/.
-name: Build Transmundane Finish
+# Builds Cloak Reach Live (Jo Hoeflich's own SKSE plugin, source in sources/cloak-reach-live/).
+# Runs on every push to the cloak-reach-live branch that touches the source or this file.
+# CommonLib comes in exactly as for the factory's OIF rebuild (ci/build-cloak-reach-live.ps1).
+# The finished DLL and Vortex/Nexus zip are committed back to this branch under releases/cloak-reach-live/.
+name: Build Cloak Reach Live
 
 on:
   push:
-    branches: [transmundane-finish]
+    branches: [cloak-reach-live]
     paths:
-      - "sources/transmundane-finish/**"
-      - "ci/build-transmundane-finish.ps1"
-      - ".github/workflows/transmundane-finish.yml"
+      - "sources/cloak-reach-live/**"
+      - "ci/build-cloak-reach-live.ps1"
+      - ".github/workflows/cloak-reach-live.yml"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: transmundane-finish
+  group: cloak-reach-live
   cancel-in-progress: true
 
 jobs:
@@ -30,9 +30,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}\vcpkg-bincache
-          key: vcpkg-bincache-transmundane-finish-${{ hashFiles('ci/build-transmundane-finish.ps1', 'ci/common.ps1') }}
+          key: vcpkg-bincache-cloak-reach-live-${{ hashFiles('ci/build-cloak-reach-live.ps1', 'ci/common.ps1') }}
           restore-keys: |
-            vcpkg-bincache-transmundane-finish-
+            vcpkg-bincache-cloak-reach-live-
             vcpkg-bincache-auto-plant-everything-
             vcpkg-bincache-oif-
             vcpkg-bincache-
@@ -44,19 +44,19 @@ jobs:
           VCPKG_FEATURE_FLAGS: manifests,binarycaching
         run: |
           New-Item -ItemType Directory -Force -Path "$env:VCPKG_DEFAULT_BINARY_CACHE" | Out-Null
-          .\ci\build-transmundane-finish.ps1
+          .\ci\build-cloak-reach-live.ps1
 
       - name: Save vcpkg binary cache (even if the plugin build failed)
         if: always()
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}\vcpkg-bincache
-          key: vcpkg-bincache-transmundane-finish-${{ hashFiles('ci/build-transmundane-finish.ps1', 'ci/common.ps1') }}-${{ github.run_id }}
+          key: vcpkg-bincache-cloak-reach-live-${{ hashFiles('ci/build-cloak-reach-live.ps1', 'ci/common.ps1') }}-${{ github.run_id }}
 
       - uses: actions/upload-artifact@v4
         with:
-          name: transmundane-finish
-          path: releases/transmundane-finish/
+          name: cloak-reach-live
+          path: releases/cloak-reach-live/
           if-no-files-found: error
 
   commit:
@@ -68,17 +68,17 @@ jobs:
           ref: ${{ github.ref }}
       - uses: actions/download-artifact@v4
         with:
-          name: transmundane-finish
-          path: releases/transmundane-finish/
+          name: cloak-reach-live
+          path: releases/cloak-reach-live/
       - name: Commit build outputs
         shell: bash
         run: |
           set -e
           git config user.name "rebuild-factory[bot]"
           git config user.email "vortexenterprisesllc2024+factory@users.noreply.github.com"
-          git add -A releases/transmundane-finish
+          git add -A releases/cloak-reach-live
           if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
-          git commit -m "releases/transmundane-finish: build outputs (run ${{ github.run_id }})"
+          git commit -m "releases/cloak-reach-live: build outputs (run ${{ github.run_id }})"
           for i in 1 2 3; do
             if git push origin HEAD:${{ github.ref_name }}; then exit 0; fi
             git pull --rebase origin ${{ github.ref_name }}
