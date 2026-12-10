@@ -1,5 +1,5 @@
 {
   "name": "pathingnullfix",
-  "version-string": "1.0.0",
+  "version-string": "1.1.0",
   "dependencies": [ "commonlibsse-ng", "directxtk", "spdlog" ]
 }
