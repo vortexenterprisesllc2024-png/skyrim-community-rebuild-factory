@@ -1,6 +1,6 @@
-// Cloak Reach Live 1.1.0 - SKSE plugin for Skyrim AE 1.7.104, companion to Control Fire, Flame, Heat & Burn
+// Cloak Reach Live 1.1.1 - SKSE plugin for Skyrim AE (1.6+; tested 1.7.104), companion to Control Fire, Flame, Heat & Burn
 //
-// Jo, Dec 9-10 2026: the cloak reach slider must really reach as far as it says - 25 ft, 50 ft, whatever is set.
+// Dec 9-10 2026: the cloak reach slider must really reach as far as it says - 25 ft, 50 ft, whatever is set.
 //
 // Read from SkyrimSE.exe 1.7.104 (disassembly, Dec 10):
 //  - CloakEffect::Update (ID 34242 -> 34243): every fCloakEffectUpdateInterval seconds it collects every loaded
@@ -59,6 +59,12 @@ namespace {
     }
 
     void SetInterval() {
+        // 1.1.1: the scan-interval float is located through an AE Address Library ID; on any other runtime only
+        // the radius part runs (it uses no game-version offsets).
+        if (!REL::Module::IsAE()) {
+            SKSE::log::info("Not an AE runtime - cloak scan interval left at the game's default; radius control still active");
+            return;
+        }
         // the float CloakEffect::Update itself reads:  movss xmm0, [rip+disp]  at function + 0x2F3
         REL::Relocation<std::uintptr_t> fn{ REL::ID(34243) };
         auto* ins = reinterpret_cast<std::uint8_t*>(fn.address() + 0x2F3);
@@ -168,7 +174,7 @@ namespace {
 
 SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     SKSE::Init(skse);
-    SKSE::log::info("Cloak Reach Live 1.1.0 loaded.");
+    SKSE::log::info("Cloak Reach Live 1.1.1 loaded.");
     SKSE::GetMessagingInterface()->RegisterListener(OnMessage);
     std::thread([]() {
         for (;;) {

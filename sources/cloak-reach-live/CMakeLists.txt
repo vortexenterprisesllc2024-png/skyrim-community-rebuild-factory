@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(CloakReachLive VERSION 1.1.0 LANGUAGES CXX)
+project(CloakReachLive VERSION 1.1.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -9,7 +9,7 @@ find_package(CommonLibSSE CONFIG REQUIRED)
 
 add_commonlibsse_plugin(${PROJECT_NAME}
     SOURCES src/main.cpp
-    AUTHOR "Jo Hoeflich"
+    AUTHOR "shazarburnt"
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)

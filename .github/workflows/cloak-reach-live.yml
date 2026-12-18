@@ -1,4 +1,4 @@
-# Builds Cloak Reach Live (Jo Hoeflich's own SKSE plugin, source in sources/cloak-reach-live/).
+# Builds Cloak Reach Live (shazarburnt's own SKSE plugin, source in sources/cloak-reach-live/).
 # Runs on every push to the cloak-reach-live branch that touches the source or this file.
 # CommonLib comes in exactly as for the factory's OIF rebuild (ci/build-cloak-reach-live.ps1).
 # The finished DLL and Vortex/Nexus zip are committed back to this branch under releases/cloak-reach-live/.
