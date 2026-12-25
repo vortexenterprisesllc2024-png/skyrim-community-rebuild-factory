@@ -1,16 +1,16 @@
-# Glide Live (shazarburnt SKSE plugin) for Skyrim AE 1.7.104 / Address Library format 5.
-# Source: sources/glide-live/. CommonLib comes in the same way the factory's OIF build gets it:
+# Respawn Map (shazarburnt SKSE plugin) for Skyrim AE 1.7.104 / Address Library format 5.
+# Source: sources/respawn-map/. CommonLib comes in the same way the factory's OIF build gets it:
 # Object Impact Framework 1.6.8's vcpkg overlay port for commonlibsse-ng, bumped to alandtse/CommonLibVR ng
 # (SSEv5-capable) with the identical port fixes from ci/build-oif.ps1.
 param(
     [string]$CommonLibRef = 'd13d10a0ccb4945870eb841bf1ad8a6cf5ed84dd',
     [string]$VcpkgRef = 'master',
-    [string]$OutDir = "$env:GITHUB_WORKSPACE\releases\glide-live\1.0.0"
+    [string]$OutDir = "$env:GITHUB_WORKSPACE\releases\respawn-map\1.0.0"
 )
 . "$PSScriptRoot\common.ps1"
 
-$proj = "$env:GITHUB_WORKSPACE\sources\glide-live"
-$work = "$env:RUNNER_TEMP\src\GlideLive"
+$proj = "$env:GITHUB_WORKSPACE\sources\respawn-map"
+$work = "$env:RUNNER_TEMP\src\RespawnMap"
 $oif  = "$env:RUNNER_TEMP\src\oif-port"
 if (-not (Test-Path "$proj\src\main.cpp")) { throw "plugin source missing: $proj\src\main.cpp" }
 $vcpkgHead = Initialize-Vcpkg -Ref $VcpkgRef
@@ -22,7 +22,7 @@ Copy-Item -Recurse -Force "$proj\*" $work
 # overlay ports bypass the registry, so no baseline / version constraint is needed (or wanted)
 @'
 {
-  "name": "glidelive",
+  "name": "respawnmap",
   "version-string": "1.0.0",
   "dependencies": [ "commonlibsse-ng", "directxtk", "spdlog" ]
 }
@@ -72,9 +72,9 @@ try {
     throw
 }
 Invoke-Checked cmake --build build --config Release
-$dll = Get-ChildItem -Recurse -Filter GlideLive.dll build | Select-Object -First 1
-if (-not $dll) { throw 'GlideLive.dll not produced' }
-if ($dll.Length -lt 50000) { throw "GlideLive.dll is only $($dll.Length) bytes - not a real build" }
+$dll = Get-ChildItem -Recurse -Filter RespawnMap.dll build | Select-Object -First 1
+if (-not $dll) { throw 'RespawnMap.dll not produced' }
+if ($dll.Length -lt 50000) { throw "RespawnMap.dll is only $($dll.Length) bytes - not a real build" }
 Write-Host "built $($dll.FullName) ($($dll.Length) bytes)"
 
 # ---- 4. export check -----------------------------------------------------------
@@ -97,12 +97,12 @@ New-Item -ItemType Directory -Force -Path "$dist\SKSE\Plugins" | Out-Null
 Copy-Item $dll.FullName "$dist\SKSE\Plugins\"
 Copy-Item "$proj\*.ini" "$dist\SKSE\Plugins\"
 Copy-Item "$proj\*.ini" $OutDir
-Compress-Archive -Path "$dist\*" -DestinationPath "$OutDir\GlideLive-1.0.0.zip" -Force
+Compress-Archive -Path "$dist\*" -DestinationPath "$OutDir\RespawnMap-1.0.0.zip" -Force
 Copy-Item -Force $dll.FullName $OutDir
 Pop-Location
 
-Write-BuildNotes -OutDir $OutDir -ModName 'Glide Live' -Dll 'GlideLive.dll' -Facts ([ordered]@{
-    'Source'    = 'sources/glide-live (shazarburnt, original work)'
+Write-BuildNotes -OutDir $OutDir -ModName 'Respawn Map' -Dll 'RespawnMap.dll' -Facts ([ordered]@{
+    'Source'    = 'sources/respawn-map (shazarburnt, original work)'
     'CommonLib' = "alandtse/CommonLibVR branch ng, commit ``$CommonLibRef`` (CommonLibSSE-NG 8.0.1) via OIF 1.6.8's overlay port, patched as in ci/build-oif.ps1"
     'vcpkg'     = "microsoft/vcpkg ``$vcpkgHead``, triplet x64-windows-static-md (release only)"
     'Build'     = 'Visual Studio 17 2022, x64, Release, /MD'

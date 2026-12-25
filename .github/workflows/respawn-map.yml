@@ -1,23 +1,23 @@
-# Builds Glide Live (shazarburnt's own SKSE plugin, source in sources/glide-live/).
-# Runs on every push to the glide-live branch that touches the source or this file.
-# CommonLib comes in exactly as for the factory's OIF rebuild (ci/build-glide-live.ps1).
-# The finished DLL and Vortex/Nexus zip are committed back to this branch under releases/glide-live/.
-name: Build Glide Live
+# Builds Respawn Map (shazarburnt's own SKSE plugin, source in sources/respawn-map/).
+# Runs on every push to the respawn-map branch that touches the source or this file.
+# CommonLib comes in exactly as for the factory's OIF rebuild (ci/build-respawn-map.ps1).
+# The finished DLL and Vortex/Nexus zip are committed back to this branch under releases/respawn-map/.
+name: Build Respawn Map
 
 on:
   push:
-    branches: [glide-live]
+    branches: [respawn-map]
     paths:
-      - "sources/glide-live/**"
-      - "ci/build-glide-live.ps1"
-      - ".github/workflows/glide-live.yml"
+      - "sources/respawn-map/**"
+      - "ci/build-respawn-map.ps1"
+      - ".github/workflows/respawn-map.yml"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: glide-live
+  group: respawn-map
   cancel-in-progress: true
 
 jobs:
@@ -30,9 +30,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}\vcpkg-bincache
-          key: vcpkg-bincache-glide-live-${{ hashFiles('ci/build-glide-live.ps1', 'ci/common.ps1') }}
+          key: vcpkg-bincache-respawn-map-${{ hashFiles('ci/build-respawn-map.ps1', 'ci/common.ps1') }}
           restore-keys: |
-            vcpkg-bincache-glide-live-
+            vcpkg-bincache-respawn-map-
             vcpkg-bincache-cloak-reach-live-
             vcpkg-bincache-auto-plant-everything-
             vcpkg-bincache-oif-
@@ -45,19 +45,19 @@ jobs:
           VCPKG_FEATURE_FLAGS: manifests,binarycaching
         run: |
           New-Item -ItemType Directory -Force -Path "$env:VCPKG_DEFAULT_BINARY_CACHE" | Out-Null
-          .\ci\build-glide-live.ps1
+          .\ci\build-respawn-map.ps1
 
       - name: Save vcpkg binary cache (even if the plugin build failed)
         if: always()
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}\vcpkg-bincache
-          key: vcpkg-bincache-glide-live-${{ hashFiles('ci/build-glide-live.ps1', 'ci/common.ps1') }}-${{ github.run_id }}
+          key: vcpkg-bincache-respawn-map-${{ hashFiles('ci/build-respawn-map.ps1', 'ci/common.ps1') }}-${{ github.run_id }}
 
       - uses: actions/upload-artifact@v4
         with:
-          name: glide-live
-          path: releases/glide-live/
+          name: respawn-map
+          path: releases/respawn-map/
           if-no-files-found: error
 
   commit:
@@ -69,17 +69,17 @@ jobs:
           ref: ${{ github.ref }}
       - uses: actions/download-artifact@v4
         with:
-          name: glide-live
-          path: releases/glide-live/
+          name: respawn-map
+          path: releases/respawn-map/
       - name: Commit build outputs
         shell: bash
         run: |
           set -e
           git config user.name "rebuild-factory[bot]"
           git config user.email "vortexenterprisesllc2024+factory@users.noreply.github.com"
-          git add -A releases/glide-live
+          git add -A releases/respawn-map
           if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
-          git commit -m "releases/glide-live: build outputs (run ${{ github.run_id }})"
+          git commit -m "releases/respawn-map: build outputs (run ${{ github.run_id }})"
           for i in 1 2 3; do
             if git push origin HEAD:${{ github.ref_name }}; then exit 0; fi
             git pull --rebase origin ${{ github.ref_name }}
