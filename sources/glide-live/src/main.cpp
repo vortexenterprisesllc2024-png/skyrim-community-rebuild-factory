@@ -1,4 +1,4 @@
-// Glide Live 1.0.0 - SKSE plugin for Skyrim AE 1.7.104, companion to Animated Wings Ultimate. Author: shazarburnt.
+// Glide Live 1.0.0 - an SKSE plugin for Skyrim AE 1.7.104, companion to Animated Wings Ultimate. Author: shazarburnt.
 //
 // Animated Wings Ultimate glides by lowering one engine setting, fInAirFallingCharGravityMult:Havok, while Jump is held.
 // It does that from a Papyrus script. When the script engine is busy (combat, cloaks, many followers) the script gets its
