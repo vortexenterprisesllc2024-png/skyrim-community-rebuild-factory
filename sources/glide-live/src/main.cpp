@@ -83,7 +83,7 @@ namespace {
     // is a wing effect (the one that carries the AFW_MagicEffect script) active on the player?
     bool WingsOn(RE::PlayerCharacter* p) {
         auto* svm = RE::SkyrimVM::GetSingleton();
-        auto* vm = svm ? svm->impl.get() : nullptr;
+        RE::BSScript::IVirtualMachine* vm = svm ? svm->GetVMRuntimeData().impl.get() : nullptr;
         auto* policy = vm ? vm->GetObjectHandlePolicy() : nullptr;
         auto* list = p->AsMagicTarget()->GetActiveEffectList();
         if (!policy || !list) return false;
